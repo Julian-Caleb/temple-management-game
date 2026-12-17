@@ -26,7 +26,7 @@ if __name__ == "__main__":
         "skip_bandung": 0,
         "skip_roro": 0,
         "cards": [],
-        "cards_given": 5,
+        "cards_given": 2,
         "cards_max": 10,
         "divine_acceleration_turns": 0,
         "rooster_cry_start": 0.00005,
@@ -405,4 +405,5 @@ if __name__ == "__main__":
             config["divine_acceleration_turns"] -= 1   
 
     print("You have learned everything. Returning to the main menu.")
+    print()
 
