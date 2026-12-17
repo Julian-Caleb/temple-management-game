@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Temple Management Game</title>
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400&family=Space+Grotesk:wght@700&display=swap"
+      rel="stylesheet"
+    >
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
+    <style>
+      :root {
+        --midnight: #080F1F;
+        --slate-blue: #2B3E5D;
+        --ice-white: #F1F5FF;
+        --mist-blue: #AABAD3;
+        --electric-blue: #7EA7FF;
+        --console-black: #040914;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        --console-size: clamp(0.8rem, 0.55rem + 0.9vw, 1.25rem); /* scales with screen width */
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--midnight);
+        color: var(--ice-white);
+        font: 400 1rem/1.5 Inter, system-ui, sans-serif;
+      }
+
+      main {
+        max-width: 76rem;
+        margin: 0 auto;
+        padding: 2rem clamp(1rem, 5vw, 4rem);
+      }
+
+      header {
+        text-align: center;
+        margin-bottom: 1.75rem;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font: 600 clamp(1.75rem, 1rem + 3.4vw, 3.25rem) / 1.1 "Space Grotesk", sans-serif;
+      }
+
+      header p {
+        max-width: 70rem;
+        margin: 0 auto;
+        color: var(--mist-blue);
+        font-size: clamp(0.9rem, 0.8rem + 0.5vw, 1.15rem);
+        text-wrap: balance;
+      }
+
+      .box {
+        background: var(--console-black);
+        border: 1px solid var(--slate-blue);
+        border-radius: 14px;
+      }
+
+      #console {
+        height: max(20rem, calc(100dvh - 18rem)); 
+        padding: 1rem;
+        overflow-y: auto;
+        scrollbar-width: none; 
+      }
+
+      #console::-webkit-scrollbar {
+        display: none;
+      }
+
+      pre {
+        margin: 0;
+        font: 400 var(--console-size) / 1.5 var(--mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      form {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        padding: 0 1rem;
+        border-radius: 12px;
+      }
+
+      form:focus-within {
+        border-color: var(--electric-blue);
+      }
+
+      svg {
+        flex: none;
+      }
+
+      input {
+        flex: 1;
+        min-width: 0;
+        padding: 0.8rem 0;
+        background: none;
+        border: 0;
+        outline: 0;
+        color: inherit;
+        caret-color: var(--electric-blue);
+        font: 400 var(--console-size) / 1.5 var(--mono);
+      }
+
+      input[readonly] {
+        opacity: 0.55;
+      }
+    </style>
+  </head>
+
+  <body>
+    <main>
+      <header>
+        <h1>Temple Management Game</h1>
+        <p>Gather materials, summon genies, and build 100 temples before time runs out.</p>
+      </header>
+
+      <section id="console" class="box">
+        <pre id="out"></pre>
+      </section>
+
+      <form id="form" class="box" autocomplete="off">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-label="Prompt">
+          <path
+            d="M5 2.5 10.5 8 5 13.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <input
+          id="input"
+          aria-label="Type your command"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="send"
+          readonly
+        >
+      </form>
+    </main>
+
+    <script>
+      const GAME_FILES = [
+        "menu.py",
+        "bonus/bonus.py",
+        "bonus/bonus_actions.py",
+        "cards/cards.py",
+        "cards/cards_actions.py",
+        "roro/roro.py",
+        "roro/roro_actions.py",
+        "support/support.py",
+        "core/main.py",
+        "core/tutorial.py",
+        "core/config.py",
+        "core/gathering_phase.py",
+        "core/building_phase.py",
+      ];
+
+      const out = document.getElementById("out");
+      const consoleBox = document.getElementById("console");
+      const form = document.getElementById("form");
+      const input = document.getElementById("input");
+
+      let pendingInput = null;
+
+      function write(text) {
+        out.append(text);
+        consoleBox.scrollTop = consoleBox.scrollHeight;
+      }
+
+      function read() {
+        return new Promise((resolve) => {
+          pendingInput = resolve;
+          input.readOnly = false;
+          input.focus();
+        });
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!pendingInput) return;
+
+        const text = input.value;
+        input.value = "";
+        input.readOnly = true;
+
+        write(text + "\n");
+        pendingInput(text);
+        pendingInput = null;
+      });
+
+      const BOOT = `
+import sys, os, builtins, runpy, traceback, bridge
+from pyodide.ffi import can_run_sync, run_sync
+
+if not can_run_sync():
+    bridge.write("This browser can't run the game. Please use a recent Chrome or Edge.")
+else:
+    class Out:
+        def write(self, s):
+            bridge.write(s)
+            return len(s)
+        def flush(self):
+            pass
+
+    sys.stdout = sys.stderr = Out()
+
+    def _input(prompt=""):
+        bridge.write(str(prompt))
+        return run_sync(bridge.read())
+
+    builtins.input = _input
+
+    # Browsers can't start processes, so run "python <script>" or
+    # "python -m <module>" calls from subprocess.run inside this page instead.
+    import shlex, subprocess
+
+    def _run_in_page(args, *_, **__):
+        if isinstance(args, str):
+            args = shlex.split(args)
+        argv = [str(a) for a in args][1:]  # drop the python executable
+        saved_argv = sys.argv
+        try:
+            if argv[0] == "-m":
+                sys.argv = argv[1:]
+                runpy.run_module(argv[1], run_name="__main__", alter_sys=True)
+            else:
+                sys.argv = argv
+                runpy.run_path(argv[0], run_name="__main__")
+        except SystemExit:
+            pass
+        finally:
+            sys.argv = saved_argv
+        return subprocess.CompletedProcess(args, 0)
+
+    subprocess.run = _run_in_page
+
+    os.chdir("/game")
+    sys.path.insert(0, "/game")
+    try:
+        runpy.run_path("menu.py", run_name="__main__")
+    except SystemExit:
+        pass
+    except BaseException:
+        traceback.print_exc()
+`;
+
+      async function loadGameFiles(pyodide) {
+        for (const file of GAME_FILES) {
+          const response = await fetch("game/" + file);
+          if (!response.ok) throw new Error("Could not load game/" + file);
+
+          const path = "/game/" + file;
+          pyodide.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+          pyodide.FS.writeFile(path, new Uint8Array(await response.arrayBuffer()));
+        }
+      }
+
+      async function main() {
+        write("Loading Python…");
+        try {
+          const pyodide = await loadPyodide();
+          await loadGameFiles(pyodide);
+          pyodide.registerJsModule("bridge", { write, read });
+
+          out.textContent = "";
+          await pyodide.runPythonAsync(BOOT);
+          write("\nGame over. Reload the page to play again.");
+        } catch (error) {
+          write("\n" + error);
+        }
+      }
+
+      main();
+    </script>
+  </body>
+</html>
