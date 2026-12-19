@@ -8,6 +8,15 @@
 
 <br>
 
+## 🎯 Purpose of the project
+
+This project is intended to:
+
+- 🐍 Learn the basics of Python by building a command-line game.
+- 🎮 Explore game design by creating and balancing its rules, mechanics, and player experience.
+
+---
+
 ## 🗂️ Project layout
 
 - 📁 `game/` — game files:
@@ -60,7 +69,10 @@ For exact [card weights](docs/cards.md), [Roro action weights](docs/roro.md), an
 
 ## 🤖 AI usage
 
-Claude and Copilot assisted with generating this README and `index.html`.
+Claude and Copilot assisted with generating:
+* README and the docs
+* `index.html` for the UIs
+* ASCII arts in the game
 
 ---
 

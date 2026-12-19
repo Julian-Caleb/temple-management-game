@@ -10,6 +10,75 @@ from core.gathering_phase import gathering_phase
 from core.building_phase import building_phase
 from support.support import dots
 
+CARD_EFFECT_ART = {
+    "i_call_you_the_gatherer": ("  o", " /|\\", " / \\"),
+    "arise_my_builder": (" [#]", " /|\\", " / \\"),
+    "the_sands_of_time": (" .'.", " / \\", "/___\\"),
+    "the_mountains_bounty": (" .--.", "(####)", " `--'"),
+    "the_sacred_reservoir": ("  __ ", " /  \\", "|~~~~|"),
+    "jackpot": (" .'.  .--.  __ ", " / \\ (####) /  \\", "/___\\ `--' |~~~~|"),
+    "arcane_transmutation": ("Gatherer  <->  Builder",),
+    "be_patient_darling": ("  .-.", " (   )", "  `-'"),
+    "i_will_gather_for_you_my_lord": ("  o  ->  O", " /|\\    /|\\", " / \\    / \\"),
+    "my_life_is_to_build_for_you_my_lord": (" [#] -> [##]", " /|\\    /|\\", " / \\    / \\"),
+}
+
+RORO_EFFECT_ART = {
+    "go_away": ("  o  ->  .", " /|\\", " / \\"),
+    "down_with_the_earth": ("  /\\", " /  \\", "/_xx_\\"),
+    "a_quiet_night": ("  .  *", "   __", "  (__)"),
+    "a_moment_of_darkness": ("  .-.", " ( x )", "  `-'"),
+    "theft_of_fortune": ("[S] [R] [W]  ->  [ ]",),
+    "the_roosters_cry": ("  ,~.", " (o )>", " /|\\"),
+}
+
+RESOURCE_ART = {
+    "sand": ("  /\\", " /  \\", "/____\\"),
+    "stone": (" .--.", "(####)", " `--'"),
+    "water": ("  __ ", " /  \\", "|~~~~|"),
+}
+
+TEMPLE_ART = ("  /\\", " /  \\", "|____|")
+
+
+def print_ascii_art(art):
+    print()
+    for line in art:
+        print(line)
+    print()
+
+
+def _print_card_pick_art(card_name):
+    width = max(len(card_name) + 4, 22)
+    border = "+" + "-" * width + "+"
+    print()
+    print(border)
+    print("|" + "*" + " " * (width - 2) + "*" + "|")
+    print("|" + card_name.center(width) + "|")
+    print("|" + "*" + " " * (width - 2) + "*" + "|")
+    print(border)
+    print()
+
+
+def _print_counted_art(label, count, art):
+    if count == 0:
+        return
+
+    print()
+    print(f"{label} ({count}):")
+    icons_per_row = 8
+    for start in range(0, count, icons_per_row):
+        row_count = min(icons_per_row, count - start)
+        for line in art:
+            print(" ".join(line for _ in range(row_count)))
+    print()
+
+
+def _print_gathered_materials(sand, stone, water):
+    for material, amount in (("Sand", sand), ("Stone", stone), ("Water", water)):
+        _print_counted_art(material, amount, RESOURCE_ART[material.lower()])
+
+
 if __name__ == "__main__":
 
     config.update({
@@ -233,6 +302,7 @@ if __name__ == "__main__":
                 if (config["turn"] == 1 and tutorial_step == 0):
                     print("Your turn is when you choose a card to play. You can also check your cards, view your stats, or skip.")
                     raw_choice = input('Type "next" to continue: ').strip().lower()
+                    print()
                     if (raw_choice != "next"):
                         print("Your choice is invalid!\n")
                         continue
@@ -321,8 +391,10 @@ if __name__ == "__main__":
                 break
 
             card_action = config["cards"].pop(choice - 1)
+            _print_card_pick_art(CARDS[card_action]["name"])
             print("Casting spells", end="")
             dots()
+            print_ascii_art(CARD_EFFECT_ART[card_action])
             CARDS[card_action]["effect"]()
             time.sleep(1)
 
@@ -334,6 +406,9 @@ if __name__ == "__main__":
 
         print(f"----- GATHERING PHASE -----")
         time.sleep(1)
+        sand_before = config["sand"]
+        stone_before = config["stone"]
+        water_before = config["water"]
         if (config["turn"] == 1):
             print("During the Gathering Phase, your Gatherer Genies collect materials for building.")
             while True:
@@ -343,10 +418,16 @@ if __name__ == "__main__":
                     break
                 print("Your choice is invalid!\n")
         gathering_phase()
+        _print_gathered_materials(
+            config["sand"] - sand_before,
+            config["stone"] - stone_before,
+            config["water"] - water_before,
+        )
         time.sleep(1)
 
         print(f"----- BUILDING PHASE -----")
         time.sleep(1)
+        temples_before = config["temple"]
         if (config["turn"] == 1):
             print("During the Building Phase, your Builder Genies spend materials to build temples.")
             while True:
@@ -356,6 +437,7 @@ if __name__ == "__main__":
                     break
                 print("Your choice is invalid!\n")
         building_phase()
+        _print_counted_art("Temples built", config["temple"] - temples_before, TEMPLE_ART)
         time.sleep(1)
 
         # End the tutorial without showing a game ending
@@ -387,13 +469,17 @@ if __name__ == "__main__":
                 actions = list(RORO.keys())
                 weights = [(action["rarity"]) for action in RORO.values()]
                 chosen_action = random.choices(actions, weights=weights, k=1)[0]
+                roro_action = RORO[chosen_action]
 
+                print(f"Roro chose {roro_action['name']}.")
+                print_ascii_art(("  .-.", " (o o)", "  |=|", " /___\\"))
                 print("Roro's doing something", end="")
                 dots()
-                RORO[chosen_action]["effect"]()
+                print_ascii_art(RORO_EFFECT_ART[chosen_action])
+                roro_action["effect"]()
                 time.sleep(1)
 
-                if (RORO[chosen_action]["end_turn"]):
+                if (roro_action["end_turn"]):
                     time.sleep(2)
                     break
 
